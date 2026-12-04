@@ -118,3 +118,34 @@ are tested under the race detector (`TestConcurrentReads` in `catalog`,
 `nsdctl` is a command that runs once. Its only network use is `sources
 fetch`, one HTTPS request at a time under the context of the command; an
 interrupt ends it with exit code 130 (`TestExitInterrupted`).
+
+## Callback isolation tests: not applicable
+
+The callback regression rows C1 to C12 of the organisation's standards
+(`standards/concurrency.md`, policy 1.8, CONC-R01 and CONC-R02) test
+application code that a library runs under its locks or on goroutines it
+shares. This module has no such site. Code the caller supplies runs only
+synchronously, on the caller's goroutine, with no lock of the module held:
+the `catalog.Source`, `resolver.Lookup`, `presence.ModelLookup`,
+`semantic.Lookup` and `semantic.EnumerationLookup` implementations, the
+`nsd.Option` functions, the function of `ontology.Graph.Walk`, and the
+`io.Reader` and `io.Writer` of the parsers and of `ontology.Graph.ExportJSON`.
+The module starts no goroutine and has no logger, hook, queue, reservation or
+`Close`. Its only locks, `profileMu` and `docMu` in `official` with their
+`sync.Once` values, guard the shared catalogs and run only the module's own
+code: the embedded catalog is decoded and the module's doc sets applied.
+
+| Row | Reason it does not apply |
+|---|---|
+| C1 A callback blocks indefinitely | n/a: a blocking lookup, reader or writer blocks only the call that the caller made with it; no other operation waits for it |
+| C2 A callback re-enters the API that called it | n/a: no lock is held while caller code runs, so a re-entrant call waits for nothing |
+| C3 A callback calls another API of the library | n/a: the same; a lookup that calls `official.Open` takes `profileMu` while the module holds nothing |
+| C4 A callback calls `Close` | n/a: no type has `Close` |
+| C5 Every execution reservation is occupied | n/a: no execution reservation or budget |
+| C6 Timeouts repeat under sustained load | n/a: no timeout, goroutine, queue or reservation in the library |
+| C7 A result arrives after its deadline, session end or `Close` | n/a: no deadline, session or `Close`; a result is used by the call that obtained it |
+| C8 An observer or event consumer blocks or fails during a state change | n/a: no observer, event or logger |
+| C9 A store commits and then fails or stops responding | n/a: no store or persistence |
+| C10 A callback panics or calls `runtime.Goexit` during a concurrent mutation | n/a: no lock is held while caller code runs, and the shared state in `official` is built only from embedded data |
+| C11 Shutdown while a callback is abandoned | n/a: no shutdown and no worker |
+| C12 No callback is configured | n/a: nothing is configured that the module calls on a request path |
