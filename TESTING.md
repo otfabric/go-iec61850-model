@@ -124,7 +124,8 @@ interrupt ends it with exit code 130 (`TestExitInterrupted`).
 The callback regression rows C1 to C12 of the organisation's standards
 (`standards/concurrency.md`, policy 1.8, CONC-R01 and CONC-R02) test
 application code that a library runs under its locks or on goroutines it
-shares. This module has no such site. Code the caller supplies runs only
+shares. This module has no such site, and policy 1.11 changes nothing here:
+its OBS-R03 is about library-owned observation queues, and there is none. Code the caller supplies runs only
 synchronously, on the caller's goroutine, with no lock of the module held:
 the `catalog.Source`, `resolver.Lookup`, `presence.ModelLookup`,
 `semantic.Lookup` and `semantic.EnumerationLookup` implementations, the
